@@ -10,6 +10,7 @@ EC-CUBE 3.0.18 requires `nesbot/carbon` `~1.20`. Carbon 1.x no longer receives f
 |---|---|
 | CVE-2025-22145 | `Carbon::setLocale()` included an arbitrary file when given unvalidated input |
 | CVE-2026-140253 | `CarbonInterval::fromString()` took quadratic time in the number of parts (CPU exhaustion from a long duration string) |
+| GHSA-wmq3-qcp5-6wrg | An unserialized `CarbonPeriod` could call any callable through its filters. Only filters that refer to a date, interval or period method are restored; `Carbon\Exceptions\PeriodFilterSafetyException::allow()` lifts the check for data you trust |
 
 ## Install
 

@@ -12,6 +12,7 @@
 namespace Carbon;
 
 use BadMethodCallException;
+use Carbon\Exceptions\PeriodFilterSafetyException;
 use Closure;
 use Countable;
 use DateInterval;
@@ -826,6 +827,65 @@ class CarbonPeriod implements Iterator, Countable
         $this->handleChangedParameters();
 
         return $this;
+    }
+
+    /**
+     * Reject the filters restored by unserialize() that could call something else than a date method.
+     *
+     * The filters are called on iteration, so an unserialized period could execute any callable.
+     *
+     * @throws PeriodFilterSafetyException
+     *
+     * @return void
+     */
+    public function __wakeup()
+    {
+        if (!PeriodFilterSafetyException::isDetectionEnabled()) {
+            return;
+        }
+
+        if (!is_array($this->filters)) {
+            throw new PeriodFilterSafetyException('custom filters');
+        }
+
+        foreach ($this->filters as $tuple) {
+            $callback = is_array($tuple) && isset($tuple[0]) ? $tuple[0] : null;
+
+            // Built-in filters are "Class::method" strings in 1.x
+            if (is_string($callback) && substr_count($callback, '::') === 1) {
+                $callback = explode('::', $callback);
+            }
+
+            if (!is_array($callback)) {
+                throw new PeriodFilterSafetyException('custom filters');
+            }
+
+            if (!isset($callback[0]) || !$this->isDateSubject($callback[0])) {
+                throw new PeriodFilterSafetyException('filters not referring to date method');
+            }
+        }
+    }
+
+    /**
+     * Return whether the given object or class name is a date, an interval or a period.
+     *
+     * @param mixed $subject
+     *
+     * @return bool
+     */
+    private function isDateSubject($subject)
+    {
+        if (!is_string($subject) && !is_object($subject)) {
+            return false;
+        }
+
+        foreach (array(__CLASS__, 'DatePeriod', 'DateInterval', 'DateTime', 'DateTimeInterface') as $class) {
+            if (is_a($subject, $class, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
